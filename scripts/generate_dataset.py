@@ -1,0 +1,103 @@
+import argparse
+import csv
+import json
+import logging
+import sys
+import tempfile
+from datetime import date
+from pathlib import Path
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.core.config import Settings  
+from app.core.logging import configure_logging  
+from Scripts.synthetic import FIELDS, GenerationConfig, SalesGenerator
+
+logger = logging.getLogger(__name__)
+
+
+def generate_dataset(config: GenerationConfig, output: Path) -> dict:
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path = output.with_name(output.name + ".manifest.json")
+    generator = SalesGenerator(config)
+    csv_tmp: Path | None = None
+    json_tmp: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="", dir=output.parent, delete=False
+        ) as file:
+            csv_tmp = Path(file.name)
+            writer = csv.DictWriter(file, fieldnames=FIELDS, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(generator.rows())
+        manifest = generator.manifest()
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=output.parent, delete=False
+        ) as file:
+            json_tmp = Path(file.name)
+            json.dump(manifest, file, indent=2, sort_keys=True)
+            file.write("\n")
+        csv_tmp.replace(output)
+        json_tmp.replace(manifest_path)
+        return manifest
+    finally:
+        if csv_tmp is not None:
+            csv_tmp.unlink(missing_ok=True)
+        if json_tmp is not None:
+            json_tmp.unlink(missing_ok=True)
+
+
+def build_parser(settings: Settings) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rows", type=int, default=1000)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--output", type=Path, default=settings.storage_dir / "sales.csv")
+    parser.add_argument("--start", type=date.fromisoformat, default=date(2023, 1, 1))
+    parser.add_argument("--end", type=date.fromisoformat, default=date(2025, 12, 31))
+    parser.add_argument("--profile", choices=("uniform", "patterned"), default="uniform")
+    parser.add_argument("--customers", type=int, default=10_000)
+    parser.add_argument("--dirty-rate", type=float, default=0.0)
+    parser.add_argument("--anomaly-days", type=int, default=0)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        settings = Settings.from_env()
+    except ValueError as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 2
+    configure_logging(settings.log_level)
+    parser = build_parser(settings)
+    args = parser.parse_args(argv)
+    try:
+        config = GenerationConfig(
+            rows=args.rows,
+            seed=args.seed,
+            start=args.start,
+            end=args.end,
+            profile=args.profile,
+            customers=args.customers,
+            dirty_rate=args.dirty_rate,
+            anomaly_days=args.anomaly_days,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+    try:
+        manifest = generate_dataset(config, args.output)
+    except OSError as exc:
+        logger.error("Dataset generation failed: %s", exc)
+        return 1
+    logger.info(
+        "Generated %s records (%s dirty) at %s",
+        manifest["rows"],
+        manifest["dirty_rows"],
+        args.output,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
