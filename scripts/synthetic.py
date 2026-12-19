@@ -59,9 +59,9 @@ class GenerationConfig:
         if self.anomaly_days and self.profile != "patterned":
             raise ValueError("anomaly_days requires the patterned profile")
 
-        @property
-        def dirty_count(self) -> int:
-            return int(Decimal(str(self.dirty_rate)) * self.rows)
+    @property
+    def dirty_count(self) -> int:
+        return int(Decimal(str(self.dirty_rate)) * self.rows)
 
 
 class SalesGenerator:
