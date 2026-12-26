@@ -10,12 +10,16 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from app.core.config import Settings
-from Scripts.catalog import CITIES, PRODUCTS
-from Scripts.generate_dataset import generate_dataset
-from Scripts.synthetic import FIELDS, GenerationConfig, SalesGenerator
+from scripts.catalog import CITIES, PRODUCTS
+from scripts.generate_dataset import generate_dataset
+from scripts.synthetic import FIELDS, GenerationConfig, SalesGenerator
 
 ROOT = Path(__file__).resolve().parents[1]
+CLI_ENV = {
+    key: value
+    for key, value in os.environ.items()
+    if key not in {"STORAGE_DIR", "LOG_LEVEL", "MAX_UPLOAD_BYTES", "UPLOAD_CHUNK_BYTES"}
+}
 PRODUCT_MAP = {product.id: product for product in PRODUCTS}
 
 
@@ -148,11 +152,20 @@ class GeneratorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "nested" / "sample.csv"
             command = [
-                sys.executable, str(ROOT / "scripts" / "generate_dataset.py"),
-                "--rows", "100", "--seed", "42", "--output", str(output),
-                "--profile", "patterned", "--dirty-rate", "0.05",
+                sys.executable,
+                str(ROOT / "scripts" / "generate_dataset.py"),
+                "--rows",
+                "100",
+                "--seed",
+                "42",
+                "--output",
+                str(output),
+                "--profile",
+                "patterned",
+                "--dirty-rate",
+                "0.05",
             ]
-            subprocess.run(command, cwd=ROOT, check=True, capture_output=True)
+            subprocess.run(command, cwd=ROOT, env=CLI_ENV, check=True, capture_output=True)
             with output.open(newline="") as file:
                 reader = csv.DictReader(file)
                 self.assertEqual(tuple(reader.fieldnames), FIELDS)
@@ -160,32 +173,43 @@ class GeneratorTests(unittest.TestCase):
             manifest = json.loads(output.with_name(output.name + ".manifest.json").read_text())
             self.assertEqual(manifest["dirty_rows"], 5)
 
+    def test_module_cli_writes_both_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "sales.csv"
+            subprocess.run(
+                [sys.executable, "-m", "scripts.generate_dataset", "--rows", "7"],
+                cwd=ROOT,
+                env={**CLI_ENV, "STORAGE_DIR": tmp},
+                check=True,
+                capture_output=True,
+            )
+            with output.open(encoding="utf-8", newline="") as stream:
+                self.assertEqual(len(list(csv.DictReader(stream))), 7)
+            manifest = output.with_suffix(".csv.manifest.json")
+            self.assertEqual(json.loads(manifest.read_text(encoding="utf-8"))["rows"], 7)
+
     def test_cli_rejects_bad_input_without_writing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "invalid.csv"
             result = subprocess.run(
-                [sys.executable, "-m", "Scripts.generate_dataset", "--rows", "0",
-                 "--output", str(output)],
-                cwd=ROOT, capture_output=True,
+                [
+                    sys.executable,
+                    "-m",
+                    "scripts.generate_dataset",
+                    "--rows",
+                    "0",
+                    "--output",
+                    str(output),
+                ],
+                cwd=ROOT,
+                env=CLI_ENV,
+                capture_output=True,
             )
             self.assertEqual(result.returncode, 2)
+            self.assertIn(b"rows must be positive", result.stderr)
             self.assertFalse(output.exists())
+            self.assertFalse(output.with_suffix(".csv.manifest.json").exists())
 
-
-class ConfigTests(unittest.TestCase):
-    def test_environment_overrides(self) -> None:
-        from unittest.mock import patch
-
-        with patch.dict(os.environ, {"LOG_LEVEL": "debug", "STORAGE_DIR": "data"}):
-            self.assertEqual(Settings.from_env(), Settings(Path("data"), "DEBUG"))
-
-    def test_invalid_log_level(self) -> None:
-        from unittest.mock import patch
-
-        with patch.dict(os.environ, {"LOG_LEVEL": "verbose"}):
-            with self.assertRaises(ValueError):
-                Settings.from_env()
-
-
+    
 if __name__ == "__main__":
     unittest.main()

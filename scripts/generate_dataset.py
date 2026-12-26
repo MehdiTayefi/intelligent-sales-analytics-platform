@@ -12,7 +12,7 @@ if __package__ in (None, ""):
 
 from app.core.config import Settings  
 from app.core.logging import configure_logging  
-from Scripts.synthetic import FIELDS, GenerationConfig, SalesGenerator
+from scripts.synthetic import FIELDS, GenerationConfig, SalesGenerator
 
 logger = logging.getLogger(__name__)
 

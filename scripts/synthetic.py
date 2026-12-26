@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Iterator, Literal
 
-from Scripts.catalog import CITIES,PRODUCTS
+from scripts.catalog import CITIES,PRODUCTS
 
 FIELDS = (
     "order_id",
