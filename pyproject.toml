@@ -1,11 +1,12 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "intelligent-sales-analytics-platform"
 version = "0.2.0"
 description = "Reproducible sales data platform for analytics, forecasting and anomaly detection."
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115,<1",
@@ -15,14 +16,27 @@ dependencies = [
     "python-multipart>=0.0.20,<1",
 ]
 
+[project.scripts]
+generate-sales = "scripts.generate_dataset:main"
+
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "httpx>=0.27,<1"]
+dev = [
+    "build>=1.2,<2",
+    "httpx>=0.27,<1",
+    "pytest>=8,<10",
+    "ruff==0.17.8",
+]
 
 [tool.setuptools.packages.find]
 include = ["app", "app.*", "etl", "etl.*", "scripts", "scripts.*"]
+namespaces = false
 
 [tool.ruff]
+target-version = "py312"
 line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

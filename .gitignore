@@ -8,3 +8,7 @@ __pycache__/
 .coverage
 storage/*
 !storage/.gitkeep
+
+build/
+dist/
+htmlcov/
