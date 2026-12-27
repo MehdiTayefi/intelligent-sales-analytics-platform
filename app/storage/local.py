@@ -77,9 +77,7 @@ class LocalDatasetStorage:
                 validate_prefix(prefix, file_format)
 
             temporary_path.replace(target)
-            return StoredFile(
-                key=f"uploads/{target.name}", size=size, sha256=checksum.hexdigest()
-            )
+            return StoredFile(key=f"uploads/{target.name}", size=size, sha256=checksum.hexdigest())
         finally:
             if temporary_path is not None:
                 temporary_path.unlink(missing_ok=True)

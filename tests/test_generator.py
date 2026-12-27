@@ -210,6 +210,6 @@ class GeneratorTests(unittest.TestCase):
             self.assertFalse(output.exists())
             self.assertFalse(output.with_suffix(".csv.manifest.json").exists())
 
-    
+
 if __name__ == "__main__":
     unittest.main()

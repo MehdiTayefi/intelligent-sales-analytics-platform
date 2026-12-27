@@ -10,8 +10,8 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.core.config import Settings  
-from app.core.logging import configure_logging  
+from app.core.config import Settings
+from app.core.logging import configure_logging
 from scripts.synthetic import FIELDS, GenerationConfig, SalesGenerator
 
 logger = logging.getLogger(__name__)

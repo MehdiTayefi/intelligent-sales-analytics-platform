@@ -1,9 +1,10 @@
 import logging
 import time
 
-def configure_logging(level:str) -> None:
-    handler= logging.StreamHandler()
-    formatter= logging.Formatter(
+
+def configure_logging(level: str) -> None:
+    handler = logging.StreamHandler()
+    formatter = logging.Formatter(
         "%(asctime)sZ %(levelname)s %(name)s: %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%S",
     )

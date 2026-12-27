@@ -16,7 +16,10 @@ logger = logging.getLogger(__name__)
 SAFE_FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,127}\Z")
 CONTENT_TYPES: dict[str, set[str]] = {
     "csv": {
-        "text/csv", "application/csv", "text/plain", "application/vnd.ms-excel",
+        "text/csv",
+        "application/csv",
+        "text/plain",
+        "application/vnd.ms-excel",
         "application/octet-stream",
     },
     "json": {"application/json", "text/json", "text/plain", "application/octet-stream"},
@@ -25,7 +28,9 @@ CONTENT_TYPES: dict[str, set[str]] = {
 
 def validate_upload(filename: str | None, content_type: str | None) -> tuple[str, FileFormat, str]:
     if not filename or not SAFE_FILENAME.fullmatch(filename) or ".." in filename:
-        raise InvalidFilename("Use a plain filename of 1–128 ASCII characters without path segments")
+        raise InvalidFilename(
+            "Use a plain filename of 1–128 ASCII characters without path segments"
+        )
     if filename.endswith((" ", ".")):
         raise InvalidFilename("The filename must not end with a space or dot")
     extension = PurePath(filename).suffix.lower()
@@ -43,20 +48,13 @@ def validate_upload(filename: str | None, content_type: str | None) -> tuple[str
 
 
 class DatasetService:
-    def __init__(
-        self,
-        repository: InMemoryDatasetRepository,
-        storage: LocalDatasetStorage
-    ) -> None:
+    def __init__(self, repository: InMemoryDatasetRepository, storage: LocalDatasetStorage) -> None:
         self.repository = repository
         self.storage = storage
         self._delete_lock = Lock()
 
     def create(
-        self,
-        filename: str | None,
-        content_type: str | None,
-        source: BinaryIO
+        self, filename: str | None, content_type: str | None, source: BinaryIO
     ) -> DatasetRead:
         name, file_format, media_type = validate_upload(filename, content_type)
         dataset_id = uuid4()

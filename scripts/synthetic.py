@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Iterator, Literal
 
-from scripts.catalog import CITIES,PRODUCTS
+from scripts.catalog import CITIES, PRODUCTS
 
 FIELDS = (
     "order_id",
@@ -24,7 +24,7 @@ FIELDS = (
     "order_date",
 )
 Row = dict[str, str | int]
-Profile = Literal["uniform", "patterned"] 
+Profile = Literal["uniform", "patterned"]
 
 MONTH_WEIGHTS = (0.75, 0.72, 0.85, 0.90, 0.95, 1.0, 0.95, 0.95, 1.05, 1.10, 1.55, 1.75)
 DISCOUNTS = ("0.00", "0.05", "0.10", "0.15", "0.20", "0.30")

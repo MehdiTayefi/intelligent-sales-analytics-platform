@@ -30,8 +30,12 @@ class DatasetUploadLimitMiddleware:
                 except ValueError:
                     response = JSONResponse(
                         status_code=400,
-                        content={"detail": {"code": "invalid_content_length",
-                                            "message": "Invalid Content-Length"}},
+                        content={
+                            "detail": {
+                                "code": "invalid_content_length",
+                                "message": "Invalid Content-Length",
+                            }
+                        },
                     )
                     await response(scope, receive, send)
                     return
