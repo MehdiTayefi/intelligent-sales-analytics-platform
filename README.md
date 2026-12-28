@@ -34,9 +34,39 @@ rows and two dates with increased demand. Demand spikes are valid business event
 The report lists their dates separately from the row errors.
 
 Choose a new output name to keep previous results. Reusing the same output path
-replaces the CSV and its report. Use `python -m scripts.generate_dataset --help`
-to see the options. The generator produces CSV. The JSON manifest describes the
-run and is not a sales dataset.
+replaces the dataset and its report. Use `python -m scripts.generate_dataset --help` for options.
+
+## Retail simulation
+
+```bash
+generate-sales --profile retail --rows 100000 --seed 42 --dirty-rate 0.05 --anomaly-days 15 --output storage/retail.json
+```
+
+Choose `.csv` or `.json` with the output filename. JSON is an array of orders written
+one record at a time. Quantity is an integer. Price and discount are decimal strings.
+The separate `<output>.manifest.json` describes the run. Upload the dataset itself.
+Repeat with the same settings, Python and NumPy versions for reproducible results.
+
+The original `uniform` and `patterned` profiles keep their 12 columns (schema 1).
+`retail` adds `customer_segment` and `holiday` (schema 2). The following values
+are simulation assumptions, not estimates from historical sales.
+
+| Segment | Customer probability | Order weight per customer | Base probability |
+| --- | ---: | ---: | ---: |
+| occasional | 60% | 1 | 0.06 |
+| regular | 30% | 3 | 0.13 |
+| loyal | 10% | 6 | 0.20 |
+
+Each customer keeps one segment. Each basket starts with one unit and has four
+independent chances to add one more, each with probability `base + 0.8 * discount`.
+Products retain their catalog popularity weights. Retail inherits the patterned
+growth, seasonality and weekend effects. January 1 (new_year) and December 25–26
+(christmas) double the date weight in UTC. Other days use `none`. Anomaly dates
+multiply the weight by four and may overlap holidays. Total rows stay fixed.
+
+`holiday_dates` lists calendar dates in range. `segment_rows` counts emitted rows,
+including duplicates and invalid records. Use the manifest only for validation.
+Keep anomaly labels out of forecasting features.
 
 ## Run the API
 
