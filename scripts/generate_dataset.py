@@ -6,47 +6,64 @@ import sys
 import tempfile
 from datetime import date
 from pathlib import Path
+from typing import TextIO
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import Settings
 from app.core.logging import configure_logging
-from scripts.synthetic import FIELDS, GenerationConfig, SalesGenerator
+from scripts.synthetic import GenerationConfig, SalesGenerator
 
 logger = logging.getLogger(__name__)
 
 
+def _write_rows(file: TextIO, generator: SalesGenerator, suffix: str) -> None:
+    if suffix == ".csv":
+        writer = csv.DictWriter(file, fieldnames=generator.fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(generator.rows())
+        return
+
+    file.write("[\n")
+    for index, row in enumerate(generator.rows()):
+        if index:
+            file.write(",\n")
+        file.write(json.dumps(row, ensure_ascii=False))
+    file.write("\n]\n")
+
+
 def generate_dataset(config: GenerationConfig, output: Path) -> dict:
     output = Path(output)
+    suffix = output.suffix.lower()
+    if suffix not in (".csv", ".json"):
+        raise ValueError("output must end in .csv or .json")
     output.parent.mkdir(parents=True, exist_ok=True)
     manifest_path = output.with_name(output.name + ".manifest.json")
     generator = SalesGenerator(config)
-    csv_tmp: Path | None = None
-    json_tmp: Path | None = None
+    data_tmp: Path | None = None
+    manifest_tmp: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", newline="", dir=output.parent, delete=False
         ) as file:
-            csv_tmp = Path(file.name)
-            writer = csv.DictWriter(file, fieldnames=FIELDS, lineterminator="\n")
-            writer.writeheader()
-            writer.writerows(generator.rows())
+            data_tmp = Path(file.name)
+            _write_rows(file, generator, suffix)
         manifest = generator.manifest()
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=output.parent, delete=False
+            mode="w", encoding="utf-8", newline="", dir=output.parent, delete=False
         ) as file:
-            json_tmp = Path(file.name)
+            manifest_tmp = Path(file.name)
             json.dump(manifest, file, indent=2, sort_keys=True)
             file.write("\n")
-        csv_tmp.replace(output)
-        json_tmp.replace(manifest_path)
+        data_tmp.replace(output)
+        manifest_tmp.replace(manifest_path)
         return manifest
     finally:
-        if csv_tmp is not None:
-            csv_tmp.unlink(missing_ok=True)
-        if json_tmp is not None:
-            json_tmp.unlink(missing_ok=True)
+        if data_tmp is not None:
+            data_tmp.unlink(missing_ok=True)
+        if manifest_tmp is not None:
+            manifest_tmp.unlink(missing_ok=True)
 
 
 def build_parser(settings: Settings) -> argparse.ArgumentParser:
@@ -56,7 +73,7 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
     parser.add_argument("--output", type=Path, default=settings.storage_dir / "sales.csv")
     parser.add_argument("--start", type=date.fromisoformat, default=date(2023, 1, 1))
     parser.add_argument("--end", type=date.fromisoformat, default=date(2025, 12, 31))
-    parser.add_argument("--profile", choices=("uniform", "patterned"), default="uniform")
+    parser.add_argument("--profile", choices=("uniform", "patterned", "retail"), default="uniform")
     parser.add_argument("--customers", type=int, default=10_000)
     parser.add_argument("--dirty-rate", type=float, default=0.0)
     parser.add_argument("--anomaly-days", type=int, default=0)
@@ -83,10 +100,9 @@ def main(argv: list[str] | None = None) -> int:
             dirty_rate=args.dirty_rate,
             anomaly_days=args.anomaly_days,
         )
+        manifest = generate_dataset(config, args.output)
     except ValueError as exc:
         parser.error(str(exc))
-    try:
-        manifest = generate_dataset(config, args.output)
     except OSError as exc:
         logger.error("Dataset generation failed: %s", exc)
         return 1
