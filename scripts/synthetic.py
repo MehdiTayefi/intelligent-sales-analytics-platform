@@ -7,24 +7,10 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Iterator, Literal
 
+from app.schemas.sales import FIELDS, RETAIL_FIELDS
 from scripts.catalog import CITIES, PRODUCTS
 from scripts.demand import CustomerMix, basket_size, holiday
 
-FIELDS = (
-    "order_id",
-    "customer_id",
-    "product_id",
-    "product_name",
-    "category",
-    "price",
-    "quantity",
-    "discount",
-    "city",
-    "currency",
-    "status",
-    "order_date",
-)
-RETAIL_FIELDS = (*FIELDS, "customer_segment", "holiday")
 Row = dict[str, str | int]
 Profile = Literal["uniform", "patterned", "retail"]
 
@@ -142,7 +128,7 @@ class SalesGenerator:
         if segment is not None:
             row.update(customer_segment=segment, holiday=holiday(day))
         return row
-    
+
     def rows(self) -> Iterator[Row]:
         if self._consumed:
             raise RuntimeError("SalesGenerator is single-use; create a new instance")
